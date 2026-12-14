@@ -45,9 +45,9 @@ services:
       - internal-db-net
     container_name: learn-compose-postgres
     environment:
-      - POSTGRES_USER=${DB_USER}
-      - POSTGRES_PASSWORD=${DB_PASSWORD}
-      - POSTGRES_DB=${DB_NAME}
+      - POSTGRES_USER=${DB_USER:-myuser}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-secret}
+      - POSTGRES_DB=${DB_NAME:-my-postgres-db}
       - TZ=Asia/Jakarta
     ports:
       - "5432:5432"
