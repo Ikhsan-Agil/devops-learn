@@ -59,8 +59,10 @@ pipeline {
           sshagent(['web-server-key']) {
             echo "Deploying 3-tier application stack..."
             sh '''
+              ssh -o StrictHostKeyChecking=accept-new ubuntu@98.88.1.81 "mkdir -p /opt/compose-lab"
+              scp -o StrictHostKeyChecking=accept-new docker/compose-lab/docker-compose.yml ubuntu@98.88.1.81:/opt/compose-lab/docker-compose.yml
               ssh -o StrictHostKeyChecking=accept-new ubuntu@98.88.1.81 \
-                "mkdir -p /opt/compose-lab && cd /opt/compose-lab \
+                "cd /opt/compose-lab && \
                 DB_USER=myuser DB_NAME=my-postgres-db DB_PASSWORD='${DB_PASSWORD}' docker compose pull && \
                 DB_USER=myuser DB_NAME=my-postgres-db DB_PASSWORD='${DB_PASSWORD}' docker compose down --remove-orphans && \
                 DB_USER=myuser DB_NAME=my-postgres-db DB_PASSWORD='${DB_PASSWORD}' docker compose -f docker-compose.yml up -d"
