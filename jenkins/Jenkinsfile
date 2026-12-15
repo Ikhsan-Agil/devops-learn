@@ -72,7 +72,7 @@ pipeline {
           sshUserPrivateKey(credentialsId: 'web-server-key', keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')
         ]){
           echo "Deploying 3-tier application stack..."
-          sh '''
+          sh """
             # Creating the deployment directory on the remote server
             ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SSH_USER}@98.88.1.81" "mkdir -p /opt/compose-lab"
 
@@ -81,11 +81,17 @@ pipeline {
 
             # Pulling and deploying the application stack on the remote server using Docker Compose
             ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SSH_USER}@98.88.1.81" \
-              "cd /opt/compose-lab && \
-              docker compose pull && \
-              docker compose down --remove-orphans && \
-              docker compose -f docker-compose.yml up -d"
-          '''
+              "cat <<'EOF' > /opt/compose-lab/.env
+DB_USER=${DB_USER}
+DB_NAME=${DB_NAME}
+DB_PASSWORD=${DB_PASSWORD}
+EOF
+chmod 600 /opt/compose-lab/.env && \
+cd /opt/compose-lab && \
+docker compose pull && \
+docker compose down --remove-orphans && \
+docker compose -f docker-compose.yml up -d"
+          """
         }
       }
     }
