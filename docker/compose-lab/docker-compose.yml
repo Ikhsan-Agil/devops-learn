@@ -6,7 +6,7 @@ services:
     image: ikhsankusuma97/devops-learn-jenkins-web:latest
     container_name: learn-compose-nginx
     ports:
-      - "80:80"
+      - "8090:80"
     depends_on:
       backend:
         condition: service_started
