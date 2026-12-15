@@ -22,23 +22,33 @@ pipeline {
 
     stage('Build Containers') {
       steps {
-        echo 'Building 3-tier application images...'
-        // Builds your nginx, backend, and database containers.
-        sh '''
-          cd docker/compose-lab
-          DB_USER=myuser DB_NAME=my-postgres-db DB_PASSWORD=${DB_PASSWORD} docker compose -f docker-compose.yml build
-        '''
+        withCredentials([
+          string(credentialsId: 'db-user', variable: 'DB_USER'),
+          string(credentialsId: 'db-name', variable: 'DB_NAME'),
+          string(credentialsId: 'db-password', variable: 'DB_PASSWORD')
+        ]){
+          echo 'Building 3-tier application images...'
+          // Builds your nginx, backend, and database containers.
+          sh '''
+            cd docker/compose-lab
+            DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose -f docker-compose.yml build
+          '''
+        }
       }
     }
 
     stage('Run Tests') {
       steps {
-        withCredentials([string(credentialsId: 'db-password', variable: 'DB_PASSWORD')]){
+        withCredentials([
+          string(credentialsId: 'db-user', variable: 'DB_USER'),
+          string(credentialsId: 'db-name', variable: 'DB_NAME'),
+          string(credentialsId: 'db-password', variable: 'DB_PASSWORD')
+        ]){
           echo 'Running backend unit test...'
           sh '''
             cd docker/compose-lab
-            DB_USER=myuser DB_NAME=my-postgres-db DB_PASSWORD="$DB_PASSWORD" docker compose down --remove-orphans
-            DB_USER=myuser DB_NAME=my-postgres-db DB_PASSWORD="$DB_PASSWORD" docker compose -f docker-compose.yml run --rm backend python -m pytest
+            DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose down --remove-orphans
+            DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose -f docker-compose.yml run --rm backend python -m pytest
           '''
         }
       }
@@ -47,8 +57,8 @@ pipeline {
     stage('Push Images') {
       steps {
         withCredentials([string(credentialsId: 'dockerhub-token', variable: 'DOCKER_PASSWORD')]) {
-          sh "docker login -u 'ikhsankusuma97' -p '${DOCKER_PASSWORD}'"
-          sh "docker compose -f ${COMPOSE_PATH} push"
+          sh 'printf "%s" "$DOCKER_PASSWORD" | docker login -u "ikhsankusuma97" --password-stdin'
+          sh 'docker compose -f ${COMPOSE_PATH} push'
         }
       }
     }
@@ -56,23 +66,26 @@ pipeline {
     stage('Deploy Stage') {
       steps {
         withCredentials([
+          string(credentialsId: 'db-user', variable: 'DB_USER'),
+          string(credentialsId: 'db-name', variable: 'DB_NAME'),
           string(credentialsId: 'db-password', variable: 'DB_PASSWORD'),
-          sshUserPrivateKey(credentialsId: 'web-server-key', keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]){
-            echo "Deploying 3-tier application stack..."
-            sh '''
-              # Creating the deployment directory on the remote server
-              ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SSH_USER}@98.88.1.81" "mkdir -p /opt/compose-lab"
+          sshUserPrivateKey(credentialsId: 'web-server-key', keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')
+        ]){
+          echo "Deploying 3-tier application stack..."
+          sh '''
+            # Creating the deployment directory on the remote server
+            ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SSH_USER}@98.88.1.81" "mkdir -p /opt/compose-lab"
 
-              # Copying the Docker Compose file to the remote server
-              scp -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new docker/compose-lab/docker-compose.yml "${SSH_USER}@98.88.1.81:/opt/compose-lab/docker-compose.yml"
+            # Copying the Docker Compose file to the remote server
+            scp -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new docker/compose-lab/docker-compose.yml "${SSH_USER}@98.88.1.81:/opt/compose-lab/docker-compose.yml"
 
-              # Pulling and deploying the application stack on the remote server using Docker Compose
-              ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SSH_USER}@98.88.1.81" \
-                "cd /opt/compose-lab && \
-                DB_USER=myuser DB_NAME=my-postgres-db DB_PASSWORD='${DB_PASSWORD}' docker compose pull && \
-                DB_USER=myuser DB_NAME=my-postgres-db DB_PASSWORD='${DB_PASSWORD}' docker compose down --remove-orphans && \
-                DB_USER=myuser DB_NAME=my-postgres-db DB_PASSWORD='${DB_PASSWORD}' docker compose -f docker-compose.yml up -d"
-            '''
+            # Pulling and deploying the application stack on the remote server using Docker Compose
+            ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SSH_USER}@98.88.1.81" \
+              "cd /opt/compose-lab && \
+              docker compose pull && \
+              docker compose down --remove-orphans && \
+              docker compose -f docker-compose.yml up -d"
+          '''
         }
       }
     }
