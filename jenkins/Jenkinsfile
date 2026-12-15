@@ -55,19 +55,24 @@ pipeline {
 
     stage('Deploy Stage') {
       steps {
-        withCredentials([string(credentialsId: 'db-password', variable: 'DB_PASSWORD')]){
-          sshagent(['web-server-key']) {
+        withCredentials([
+          string(credentialsId: 'db-password', variable: 'DB_PASSWORD'),
+          sshUserPrivateKey(credentialsId: 'web-server-key', keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]){
             echo "Deploying 3-tier application stack..."
             sh '''
-              ssh -o StrictHostKeyChecking=accept-new ubuntu@98.88.1.81 "mkdir -p /opt/compose-lab"
-              scp -o StrictHostKeyChecking=accept-new docker/compose-lab/docker-compose.yml ubuntu@98.88.1.81:/opt/compose-lab/docker-compose.yml
-              ssh -o StrictHostKeyChecking=accept-new ubuntu@98.88.1.81 \
+              # Creating the deployment directory on the remote server
+              ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SSH_USER}@98.88.1.81" "mkdir -p /opt/compose-lab"
+
+              # Copying the Docker Compose file to the remote server
+              scp -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new docker/compose-lab/docker-compose.yml "${SSH_USER}@98.88.1.81:/opt/compose-lab/docker-compose.yml"
+
+              # Pulling and deploying the application stack on the remote server using Docker Compose
+              ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SSH_USER}@98.88.1.81" \
                 "cd /opt/compose-lab && \
                 DB_USER=myuser DB_NAME=my-postgres-db DB_PASSWORD='${DB_PASSWORD}' docker compose pull && \
                 DB_USER=myuser DB_NAME=my-postgres-db DB_PASSWORD='${DB_PASSWORD}' docker compose down --remove-orphans && \
                 DB_USER=myuser DB_NAME=my-postgres-db DB_PASSWORD='${DB_PASSWORD}' docker compose -f docker-compose.yml up -d"
             '''
-          }
         }
       }
     }
