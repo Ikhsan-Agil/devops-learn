@@ -101,7 +101,8 @@ docker compose -p ${COMPOSE_PROJECT_NAME} -f docker-compose.yml up -d"
           
           # Post-deployment Smoke Test: A quick, high-level test run right after building or deploying software to verify that the most critical basic functionality works
           echo "Running the post-deployment Smoke test..."
-          ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SSH_USER}@98.88.1.81" 'bash -s' <<'EOF'
+          sh '''
+            ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SSH_USER}@98.88.1.81" 'bash -s' <<'EOF'
 set -e
 for i in $(seq 1 10); do
 BODY=$(curl -fsS http://127.0.0.1:8090/api/learners) && echo "$BODY" | grep -q '"John"' && exit 0
@@ -110,7 +111,7 @@ done
 echo 'Smoke test failed!'
 exit 1
 EOF
-          """ 
+          ''' 
         }
       }
     }
