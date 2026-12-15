@@ -87,15 +87,17 @@ pipeline {
             # Pulling and deploying the application stack on the remote server using Docker Compose
             ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SSH_USER}@98.88.1.81" \
               "cat <<'EOF' > /opt/compose-lab/.env
+COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME}
+IMAGE_TAG=${IMAGE_TAG}
 DB_USER=${DB_USER}
 DB_NAME=${DB_NAME}
 DB_PASSWORD=${DB_PASSWORD}
 EOF
 chmod 600 /opt/compose-lab/.env && \
 cd /opt/compose-lab && \
-docker compose pull && \
-docker compose down --remove-orphans && \
-docker compose -f docker-compose.yml up -d"
+docker compose -p ${COMPOSE_PROJECT_NAME} pull && \
+docker compose -p ${COMPOSE_PROJECT_NAME} down --remove-orphans && \
+docker compose -p ${COMPOSE_PROJECT_NAME} -f docker-compose.yml up -d"
           """
         }
       }
