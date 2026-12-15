@@ -12,7 +12,7 @@ pipeline {
         checkout scm
         script{
           def shortSha = sh(script: 'git rev-parse --short=7 HEAD', returnStdout: true).trim()
-          env.IMAGE_TAG = "${ENV.BUILD_NUMBER}-${shortSha}"
+          env.IMAGE_TAG = "${env.BUILD_NUMBER}-${shortSha}"
         }
         echo "Using IMAGE_TAG=${env.IMAGE_TAG}."
       }
