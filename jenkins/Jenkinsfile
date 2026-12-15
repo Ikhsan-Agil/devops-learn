@@ -10,6 +10,11 @@ pipeline {
     stage('Checkout Code') {
       steps {
         checkout scm
+        script{
+          def shortSha = sh(script: 'git rev-parse --short=7 HEAD', returnStdout: true).trim()
+          env.IMAGE_TAG = "${ENV.BUILD_NUMBER}-${shortSha}"
+        }
+        echo "Using IMAGE_TAG=${env.IMAGE_TAG}."
       }
     }
 
@@ -31,7 +36,7 @@ pipeline {
           // Builds your nginx, backend, and database containers.
           sh '''
             cd docker/compose-lab
-            DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose -f docker-compose.yml build
+            IMAGE_TAG="${IMAGE_TAG}" DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose -f docker-compose.yml build
           '''
         }
       }
@@ -58,7 +63,7 @@ pipeline {
       steps {
         withCredentials([string(credentialsId: 'dockerhub-token', variable: 'DOCKER_PASSWORD')]) {
           sh 'printf "%s" "$DOCKER_PASSWORD" | docker login -u "ikhsankusuma97" --password-stdin'
-          sh 'docker compose -f ${COMPOSE_PATH} push'
+          sh 'IMAGE_TAG="${IMAGE_TAG}" docker compose -f ${COMPOSE_PATH} push'
         }
       }
     }
