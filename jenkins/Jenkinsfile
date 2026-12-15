@@ -102,12 +102,27 @@ docker compose -p ${COMPOSE_PROJECT_NAME} -f docker-compose.yml up -d"
           # Post-deployment Smoke Test: A quick, high-level test run right after building or deploying software to verify that the most critical basic functionality works
           echo "Running the post-deployment Smoke test..."
           ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SSH_USER}@98.88.1.81" 'bash -s' <<'EOF'
-set -e
-for i in $(seq 1 10); do
-BODY=$(curl -fsS http://127.0.0.1:8090/api/learners) && echo "$BODY" | grep -q '"John"' && exit 0
-sleep 2
+set -eu
+URL=http://127.0.0.1:8090/api/learners
+MAX_ATTEMPTS=10
+
+for i in $(seq 1 "$MAX_ATTEMPTS"); do
+  echo "Smoke test attempt ${i}/${MAX_ATTEMPTS}..."
+  if BODY=$(curl --fail --silent --show-error --connect-timeout 2 --max-time 5 "$URL"); then
+    if printf '%s\n' "$BODY" | grep -Eq '"name"[[:space:]]*:[[:space:]]*"John"'; then
+      echo "Smoke test passed on attempt ${i}/${MAX_ATTEMPTS}."
+      exit 0
+    fi
+    echo "Endpoint responded, but expected learner was not found."
+  else
+    echo "Endpoint request failed; will retry if attempts remain."
+  fi
+
+  if [ "$i" -lt "$MAX_ATTEMPTS" ]; then
+    sleep 2
+  fi
 done
-echo 'Smoke test failed!'
+echo "Smoke test failed after ${MAX_ATTEMPTS} attempts."
 exit 1
 EOF
           ''' 
