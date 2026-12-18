@@ -1,6 +1,14 @@
 pipeline {
   agent any
 
+  parameters {
+    string(
+      name: 'ROLLBACK_TAG',
+      defaultValue: '',
+      description: 'Optional Docker Hub IMAGE_TAG to deploy instead of building/pushing (e.g. 66-7747216)'
+    )
+  }
+
   environment {
     COMPOSE_PROJECT_NAME = 'devops-learn-jenkins'
     COMPOSE_PATH= 'docker/compose-lab/docker-compose.yml'
@@ -14,13 +22,17 @@ pipeline {
         checkout scm
         script{
           def shortSha = sh(script: 'git rev-parse --short=7 HEAD', returnStdout: true).trim()
-          env.IMAGE_TAG = "${env.BUILD_NUMBER}-${shortSha}"
+          def requestedTag = params.ROLLBACK_TAG?.trim()
+          env.DEPLOY_TAG = requestedTag ? requestedTag : "${env.BUILD_NUMBER}-${shortSha}"
         }
-        echo "Using IMAGE_TAG=${env.IMAGE_TAG}."
+        echo "Using DEPLOY_TAG=${env.DEPLOY_TAG}."
       }
     }
 
     stage('Lint / Validate') {
+      when {
+        expression { return !params.ROLLBACK_TAG?.trim() }
+      }
       steps {
         withCredentials([
           string(credentialsId: 'db-user', variable: 'DB_USER'),
@@ -34,6 +46,9 @@ pipeline {
     }
 
     stage('Build Containers') {
+      when {
+        expression { return !params.ROLLBACK_TAG?.trim() }
+      }
       steps {
         withCredentials([
           string(credentialsId: 'db-user', variable: 'DB_USER'),
@@ -44,13 +59,16 @@ pipeline {
           // Builds your nginx, backend, and database containers.
           sh '''
             cd docker/compose-lab
-            IMAGE_TAG="${IMAGE_TAG}" DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose -f docker-compose.yml build
+            IMAGE_TAG="${DEPLOY_TAG}" DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose -f docker-compose.yml build
           '''
         }
       }
     }
 
     stage('Run Tests') {
+      when {
+        expression { return !params.ROLLBACK_TAG?.trim() }
+      }
       steps {
         withCredentials([
           string(credentialsId: 'db-user', variable: 'DB_USER'),
@@ -68,6 +86,9 @@ pipeline {
     }
 
     stage('Push Images') {
+      when {
+        expression { return !params.ROLLBACK_TAG?.trim() }
+      }
       steps {
         withCredentials([
           string(credentialsId: 'dockerhub-token', variable: 'DOCKER_PASSWORD'),
@@ -76,7 +97,7 @@ pipeline {
           string(credentialsId: 'db-password', variable: 'DB_PASSWORD')
         ]) {
           sh 'printf "%s" "$DOCKER_PASSWORD" | docker login -u "ikhsankusuma97" --password-stdin'
-          sh 'IMAGE_TAG="${IMAGE_TAG}" DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose -f ${COMPOSE_PATH} push'
+          sh 'IMAGE_TAG="${DEPLOY_TAG}" DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose -f ${COMPOSE_PATH} push'
         }
       }
     }
@@ -101,7 +122,7 @@ pipeline {
             ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SSH_USER}@98.88.1.81" \
               "cat <<'EOF' > /opt/compose-lab/.env
 COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME}
-IMAGE_TAG=${IMAGE_TAG}
+IMAGE_TAG=${DEPLOY_TAG}
 DB_USER=${DB_USER}
 DB_NAME=${DB_NAME}
 DB_PASSWORD=${DB_PASSWORD}
