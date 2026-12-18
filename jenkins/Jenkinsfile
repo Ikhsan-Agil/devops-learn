@@ -4,6 +4,8 @@ pipeline {
   environment {
     COMPOSE_PROJECT_NAME = 'devops-learn-jenkins'
     COMPOSE_PATH= 'docker/compose-lab/docker-compose.yml'
+    DOCKER_BUILDKIT='1'
+    COMPOSE_DOCKER_CLI_BUILD='1'
   }
 
   stages {
