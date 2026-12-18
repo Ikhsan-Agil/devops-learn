@@ -22,8 +22,14 @@ pipeline {
 
     stage('Lint / Validate') {
       steps {
-        echo 'Validating Docker Compose configuration...'
-        sh 'docker compose -f ${COMPOSE_PATH} config'
+        withCredentials([
+          string(credentialsId: 'db-user', variable: 'DB_USER'),
+          string(credentialsId: 'db-name', variable: 'DB_NAME'),
+          string(credentialsId: 'db-password', variable: 'DB_PASSWORD')
+        ]){
+          echo 'Validating Docker Compose configuration...'
+          sh 'DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose -f ${COMPOSE_PATH} config > /dev/null'
+        }
       }
     }
 
@@ -55,7 +61,7 @@ pipeline {
           sh '''
             cd docker/compose-lab
             DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose down --remove-orphans
-            DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose -f docker-compose.yml run --rm backend python -m pytest
+            DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose -f docker-compose.yml run --rm backend python -m pytest -o cache_dir=/tmp/.pytest_cache
           '''
         }
       }
@@ -63,9 +69,14 @@ pipeline {
 
     stage('Push Images') {
       steps {
-        withCredentials([string(credentialsId: 'dockerhub-token', variable: 'DOCKER_PASSWORD')]) {
+        withCredentials([
+          string(credentialsId: 'dockerhub-token', variable: 'DOCKER_PASSWORD'),
+          string(credentialsId: 'db-user', variable: 'DB_USER'),
+          string(credentialsId: 'db-name', variable: 'DB_NAME'),
+          string(credentialsId: 'db-password', variable: 'DB_PASSWORD')
+        ]) {
           sh 'printf "%s" "$DOCKER_PASSWORD" | docker login -u "ikhsankusuma97" --password-stdin'
-          sh 'IMAGE_TAG="${IMAGE_TAG}" docker compose -f ${COMPOSE_PATH} push'
+          sh 'IMAGE_TAG="${IMAGE_TAG}" DB_USER="$DB_USER" DB_NAME="$DB_NAME" DB_PASSWORD="$DB_PASSWORD" docker compose -f ${COMPOSE_PATH} push'
         }
       }
     }
@@ -136,7 +147,7 @@ EOF
   post {
     always {
       echo 'cleaning up dangling Docker build cache...'
-      sh 'docker system prune -f --volumes'
+      sh 'docker system prune -f'
     }
     success {
       echo 'Pipeline completed successfully!'

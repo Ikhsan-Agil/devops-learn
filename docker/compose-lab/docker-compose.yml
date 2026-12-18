@@ -68,3 +68,5 @@ networks:
 
 volumes:
   pgdata:
+    external: true
+    name: devops-learn-jenkins_pgdata
