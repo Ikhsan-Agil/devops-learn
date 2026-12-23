@@ -29,6 +29,35 @@ pipeline {
       }
     }
 
+    stage('Validate Tag / Gate') {
+      steps {
+        script {
+          def rollbackTag = params.ROLLBACK_TAG?.trim()
+          if (rollbackTag) {
+            // Validate the rollback tag format (only letters, numbers, '.', '_', or '-')
+            if (!(rollbackTag ===~ /^[a-zA-Z0-9_.-]+$/)) {
+              error "Invalid ROLLBACK_TAG format: '${rollbackTag}'. Use only letters, numbers, '.', '_', or '-'."
+            }
+
+            timeout(time: 10, unit: 'MINUTES'){
+              input message: "Deploy rollback tag '${rollbackTag}' to target server?", ok: 'Deploy rollback'
+            }
+
+            withCredentials([
+              string(credentialsId: 'dockerhub-token', variable: 'DOCKER_PASSWORD')
+            ]) {
+              sh '''
+                set -eu
+                printf '%s' "$DOCKER_PASSWORD" | docker login -u "ikhsankusuma97" --password-stdin >/dev/null
+                docker manifest inspect "ikhsankusuma97/devops-learn-jenkins-backend:${DEPLOY_TAG}" >/dev/null
+                docker manifest inspect "ikhsankusuma97/devops-learn-jenkins-web:${DEPLOY_TAG}" >/dev/null
+              '''
+            }
+          }
+        }
+      }
+    }
+
     stage('Lint / Validate') {
       when {
         expression { return !params.ROLLBACK_TAG?.trim() }
