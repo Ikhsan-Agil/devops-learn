@@ -1,3 +1,5 @@
+@Library('jenkins-shared-library-learn@v0.1.0') _
+
 pipeline {
   agent any
 
@@ -134,67 +136,16 @@ pipeline {
 
     stage('Deploy Stage') {
       steps {
-        withCredentials([
-          string(credentialsId: 'db-user', variable: 'DB_USER'),
-          string(credentialsId: 'db-name', variable: 'DB_NAME'),
-          string(credentialsId: 'db-password', variable: 'DB_PASSWORD'),
-          sshUserPrivateKey(credentialsId: 'web-server-key', keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER'),
-          file(credentialsId: 'web-server-known-hosts', variable: 'KNOWN_HOSTS')
-        ]){
-          echo "Deploying 3-tier application stack..."
-          sh '''
-            # define the way to ssh
-            SSH_ARGS="-i ${SSH_KEY} -o UserKnownHostsFile=${KNOWN_HOSTS} -o StrictHostKeyChecking=yes"
-
-            # Creating the deployment directory on the remote server
-            ssh ${SSH_ARGS} "${SSH_USER}@98.88.1.81" "mkdir -p /opt/compose-lab"
-
-            # Copying the Docker Compose file to the remote server
-            scp ${SSH_ARGS} docker/compose-lab/docker-compose.yml "${SSH_USER}@98.88.1.81:/opt/compose-lab/docker-compose.yml"
-
-            # Pulling and deploying the application stack on the remote server using Docker Compose
-            ssh ${SSH_ARGS} "${SSH_USER}@98.88.1.81" \
-              "cat <<'EOF' > /opt/compose-lab/.env
-COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME}
-IMAGE_TAG=${DEPLOY_TAG}
-DB_USER=${DB_USER}
-DB_NAME=${DB_NAME}
-DB_PASSWORD=${DB_PASSWORD}
-EOF
-chmod 600 /opt/compose-lab/.env && \
-cd /opt/compose-lab && \
-docker compose -p ${COMPOSE_PROJECT_NAME} pull && \
-docker compose -p ${COMPOSE_PROJECT_NAME} down --remove-orphans && \
-docker compose -p ${COMPOSE_PROJECT_NAME} -f docker-compose.yml up -d"
-          
-          # Post-deployment Smoke Test: A quick, high-level test run right after building or deploying software to verify that the most critical basic functionality works
-          echo "Running the post-deployment Smoke test..."
-          ssh ${SSH_ARGS} "${SSH_USER}@98.88.1.81" 'bash -s' <<'EOF'
-set -eu
-URL=http://127.0.0.1:8090/api/learners
-MAX_ATTEMPTS=10
-
-for i in $(seq 1 "$MAX_ATTEMPTS"); do
-  echo "Smoke test attempt ${i}/${MAX_ATTEMPTS}..."
-  if BODY=$(curl --fail --silent --show-error --connect-timeout 2 --max-time 5 "$URL"); then
-    if printf '%s\n' "$BODY" | grep -Eq '"name"[[:space:]]*:[[:space:]]*"John"'; then
-      echo "Smoke test passed on attempt ${i}/${MAX_ATTEMPTS}."
-      exit 0
-    fi
-    echo "Endpoint responded, but expected learner was not found."
-  else
-    echo "Endpoint request failed; will retry if attempts remain."
-  fi
-
-  if [ "$i" -lt "$MAX_ATTEMPTS" ]; then
-    sleep 2
-  fi
-done
-echo "Smoke test failed after ${MAX_ATTEMPTS} attempts."
-exit 1
-EOF
-          ''' 
-        }
+        echo 'Deploying 3-tier application stack to target server...'
+        deployComposeStack(
+          host: '98.88.1.81',
+          remoteDir: '/opt/compose-lab',
+          composeFile: env.COMPOSE_PATH,
+          projectName: env.COMPOSE_PROJECT_NAME,
+          imageTag: env.DEPLOY_TAG,
+          smokeUrl: 'http://127.0.0.1:8090/api/learners',
+          smokePatern: '"name"[[:space:]]*:[[:space:]]*"John"'
+        )
       }
     }
   }
