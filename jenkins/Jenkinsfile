@@ -39,10 +39,6 @@ pipeline {
               error "Invalid ROLLBACK_TAG format: '${rollbackTag}'. Use only letters, numbers, '.', '_', or '-'."
             }
 
-            timeout(time: 10, unit: 'MINUTES'){
-              input message: "Deploy rollback tag '${rollbackTag}' to target server?", ok: 'Deploy rollback'
-            }
-
             withCredentials([
               string(credentialsId: 'dockerhub-token', variable: 'DOCKER_PASSWORD')
             ]) {
@@ -53,6 +49,11 @@ pipeline {
                 docker manifest inspect "ikhsankusuma97/devops-learn-jenkins-web:${DEPLOY_TAG}" >/dev/null
               '''
             }
+            
+            timeout(time: 10, unit: 'MINUTES'){
+              input message: "Deploy rollback tag '${rollbackTag}' to target server?", ok: 'Deploy rollback'
+            }
+
           }
         }
       }
