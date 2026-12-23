@@ -35,7 +35,7 @@ pipeline {
           def rollbackTag = params.ROLLBACK_TAG?.trim()
           if (rollbackTag) {
             // Validate the rollback tag format (only letters, numbers, '.', '_', or '-')
-            if (!(rollbackTag ===~ /^[a-zA-Z0-9_.-]+$/)) {
+            if (!(rollbackTag ==~ /^[a-zA-Z0-9_.-]+$/)) {
               error "Invalid ROLLBACK_TAG format: '${rollbackTag}'. Use only letters, numbers, '.', '_', or '-'."
             }
 
@@ -49,7 +49,7 @@ pipeline {
                 docker manifest inspect "ikhsankusuma97/devops-learn-jenkins-web:${DEPLOY_TAG}" >/dev/null
               '''
             }
-            
+
             timeout(time: 10, unit: 'MINUTES'){
               input message: "Deploy rollback tag '${rollbackTag}' to target server?", ok: 'Deploy rollback'
             }
