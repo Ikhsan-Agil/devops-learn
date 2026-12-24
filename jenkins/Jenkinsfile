@@ -144,7 +144,7 @@ pipeline {
           projectName: env.COMPOSE_PROJECT_NAME,
           imageTag: env.DEPLOY_TAG,
           smokeUrl: 'http://127.0.0.1:8090/api/learners',
-          smokePattern: '"name"[[:space:]]*:[[:space:]]*"John"'
+          smokePattern: '"name"\\s*:\\s*"John"'
         )
       }
     }
