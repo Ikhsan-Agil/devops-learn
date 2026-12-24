@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: devops-learn-k8s
+data:
+  DB_HOST: postgres
+  DB_PORT: 5432 
